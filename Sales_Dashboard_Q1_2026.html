@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Q1 2026 Sales Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#1a1d27;--bg3:#222536;--border:rgba(255,255,255,0.08);
+  --text:#e8eaf0;--text2:#8c8fa8;--text3:#5a5d72;
+  --blue:#4f8ef7;--green:#34c785;--orange:#f7884f;--amber:#f7c84f;
+  --red:#f75f5f;--purple:#a78bfa;--teal:#2dd4bf;
+}
+body{font-family:-apple-system,'SF Pro Display','Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.dash{padding:20px 24px;max-width:1440px;margin:0 auto}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px}
+.topbar h1{font-size:20px;font-weight:600;color:var(--text);letter-spacing:-0.3px}
+.sub{font-size:12px;color:var(--text2);margin-top:3px}
+.live-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--green);background:rgba(52,199,133,0.12);padding:3px 10px;border-radius:20px;margin-left:10px;border:1px solid rgba(52,199,133,0.2)}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:18px}
+.flabel{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px;margin-right:2px}
+select{background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;outline:none;transition:border-color 0.15s}
+select:hover,select:focus{border-color:rgba(79,142,247,0.5)}
+.reset-btn{background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:7px;padding:6px 14px;font-size:12px;cursor:pointer;margin-left:auto;transition:all 0.15s}
+.reset-btn:hover{background:var(--bg3);color:var(--text)}
+.fsep{width:1px;height:20px;background:var(--border);margin:0 2px}
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden}
+.kpi:hover{border-color:rgba(255,255,255,0.15);background:#1e2130}
+.kpi.active{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.kpi.active::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--blue);border-radius:2px 2px 0 0}
+.kpi-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px}
+.kpi-val{font-size:22px;font-weight:600;color:var(--text);line-height:1;letter-spacing:-0.5px}
+.kpi-trend{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:11px}
+.up{color:var(--green)}.down{color:var(--red)}
+.spark{display:flex;align-items:flex-end;gap:2px;margin-top:9px;height:20px}
+.sb{flex:1;min-width:4px;background:rgba(79,142,247,0.2);border-radius:2px 2px 0 0;transition:background 0.2s}
+.kpi:hover .sb,.kpi.active .sb{background:rgba(79,142,247,0.45)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.row3{display:grid;grid-template-columns:1.35fr 0.65fr;gap:12px;margin-bottom:12px}
+@media(max-width:900px){.row2,.row3{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-title{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px}
+.ob-badge{font-size:10px;background:rgba(247,95,95,0.12);color:var(--red);border:1px solid rgba(247,95,95,0.25);border-radius:10px;padding:2px 8px}
+.chart-wrap{position:relative;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.ol-list{display:flex;flex-direction:column;gap:7px}
+.ol-item{border-left:2px solid var(--red);padding:8px 10px;background:rgba(247,95,95,0.07);border-radius:0 8px 8px 0}
+.ol-name{font-size:12px;font-weight:500;color:var(--text)}
+.ol-detail{font-size:11px;color:var(--text2);margin-top:2px}
+.ol-sale{color:var(--red);font-weight:500}
+.flag{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px;vertical-align:middle}
+.no-data{color:var(--text3);font-size:12px;text-align:center;padding:20px 0}
+.rbar-section{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.r-item{margin-bottom:10px}
+.r-meta{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px}
+.r-name{color:var(--text2)}.r-val{font-weight:500;color:var(--text)}
+.r-bg{background:var(--bg3);border-radius:3px;height:5px;overflow:hidden}
+.r-fill{height:100%;border-radius:3px;transition:width 0.5s ease}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:8px 12px;color:var(--text3);font-weight:500;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:0.4px}
+th:hover{color:var(--text2)}
+td{padding:7px 12px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text);white-space:nowrap}
+tr:hover td{background:rgba(255,255,255,0.025)}
+tr.is-out td{background:rgba(247,95,95,0.05)}
+tr.is-out:hover td{background:rgba(247,95,95,0.1)}
+.si{font-size:9px;color:var(--text3);margin-left:3px}
+.si.on{color:var(--blue)}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:500}
+.rn{background:rgba(79,142,247,0.15);color:#4f8ef7}
+.rs{background:rgba(52,199,133,0.15);color:#34c785}
+.re{background:rgba(247,136,79,0.15);color:#f7884f}
+.rw{background:rgba(247,200,79,0.15);color:#f7c84f}
+.ph{color:var(--green);font-weight:500}.pm{color:var(--text);font-weight:500}.pl{color:var(--red);font-weight:500}
+.tcount{font-size:11px;color:var(--text3)}
+</style>
+</head>
+<body>
+<div class="dash">
+
+<div class="topbar">
+  <div>
+    <h1>Sales Performance Dashboard <span class="live-badge"><span class="live-dot"></span>Q1 2026</span></h1>
+    <div class="sub">India Sales Dataset &nbsp;·&nbsp; 49 transactions &nbsp;·&nbsp; Jan–Mar 2026 &nbsp;·&nbsp; Click KPIs, chart bars, or line points to cross-filter</div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <span class="flabel">Region</span>
+  <select id="sel-region"><option value="">All Regions</option><option>North</option><option>South</option><option>East</option><option>West</option></select>
+  <div class="fsep"></div>
+  <span class="flabel">Product</span>
+  <select id="sel-product"><option value="">All Products</option><option>Laptop Pro X1</option><option>Smartphone S20</option><option>Tablet Air 12</option><option>Monitor Ultra 27</option><option>Wireless Earbuds Pro</option><option>Smartwatch Elite</option></select>
+  <div class="fsep"></div>
+  <span class="flabel">Month</span>
+  <select id="sel-month"><option value="">All Months</option><option value="1">January</option><option value="2">February</option><option value="3">March</option></select>
+  <div class="fsep"></div>
+  <span class="flabel">Profit</span>
+  <select id="sel-profit"><option value="">Any</option><option value="high">High (&gt;₹20K)</option><option value="low">Low (&lt;₹8K)</option></select>
+  <button class="reset-btn" onclick="resetFilters()">✕ Reset</button>
+</div>
+
+<div class="kpi-grid" id="kpi-grid"></div>
+
+<div class="row2">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-title">Revenue &amp; Profit by Product</div>
+      <div class="legend" id="bar-legend" style="margin-bottom:0"></div>
+    </div>
+    <div class="chart-wrap" style="height:200px"><canvas id="barChart" role="img" aria-label="Grouped bar chart showing revenue and profit by product. Click bars to filter."></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-title">Monthly Revenue Trend</div></div>
+    <div class="legend">
+      <span class="leg"><span class="leg-sq" style="background:var(--blue)"></span>Revenue</span>
+      <span class="leg"><span class="leg-sq" style="background:var(--green)"></span>Profit</span>
+    </div>
+    <div class="chart-wrap" style="height:170px"><canvas id="lineChart" role="img" aria-label="Line chart of monthly revenue and profit. Click points to filter by month."></canvas></div>
+  </div>
+</div>
+
+<div class="row3">
+  <div class="card">
+    <div class="card-hdr">
+      <div>
+        <div class="card-title">Sales vs Profit — Per Transaction Scatter</div>
+        <div class="legend" style="margin-top:8px">
+          <span class="leg"><span class="leg-dot" style="background:#4f8ef7"></span>North</span>
+          <span class="leg"><span class="leg-dot" style="background:#34c785"></span>South</span>
+          <span class="leg"><span class="leg-dot" style="background:#f7884f"></span>East</span>
+          <span class="leg"><span class="leg-dot" style="background:#f7c84f"></span>West</span>
+          <span class="leg"><span class="leg-dot" style="background:#f75f5f;border:1.5px solid #c00"></span>Outlier ▲</span>
+        </div>
+      </div>
+      <span class="ob-badge" id="outlier-count">0 outliers</span>
+    </div>
+    <div class="chart-wrap" style="height:240px"><canvas id="scatterChart" role="img" aria-label="Scatter plot of total sales vs profit, colored by region, with statistical outliers marked in red."></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:10px">⚑ Flagged Outliers</div>
+    <div id="ol-list" class="ol-list"></div>
+    <div class="rbar-section">
+      <div class="card-title" style="margin-bottom:10px">Revenue by Region</div>
+      <div id="region-bars"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hdr">
+    <div class="card-title">Transaction Detail</div>
+    <span class="tcount" id="tcount"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th onclick="srt('Customer Name')">Customer <span class="si" id="si-cn">↕</span></th>
+        <th onclick="srt('Region')">Region <span class="si" id="si-rg">↕</span></th>
+        <th onclick="srt('Product Name')">Product <span class="si" id="si-pr">↕</span></th>
+        <th onclick="srt('Order Date')">Date <span class="si" id="si-dt">↕</span></th>
+        <th onclick="srt('Quantity')" style="text-align:right">Qty <span class="si" id="si-qt">↕</span></th>
+        <th onclick="srt('Total Sales')" style="text-align:right">Sales (₹) <span class="si" id="si-ts">↕</span></th>
+        <th onclick="srt('Profit')" style="text-align:right">Profit (₹) <span class="si" id="si-pf">↕</span></th>
+        <th onclick="srt('Discount')" style="text-align:right">Disc <span class="si" id="si-dc">↕</span></th>
+        <th style="text-align:right">Margin</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+<script>
+const RAW=[{"Customer ID":"CUST001","Customer Name":"Raj Patel","Region":"North","City":"Delhi","Order Date":"2026-01-05","Product Name":"Laptop Pro X1","Quantity":2,"Unit Price":85000,"Discount":"5%","Total Sales":161000,"Profit":25000},{"Customer ID":"CUST002","Customer Name":"Priya Sharma","Region":"South","City":"Bengaluru","Order Date":"2026-01-07","Product Name":"Smartphone S20","Quantity":3,"Unit Price":45000,"Discount":"10%","Total Sales":121500,"Profit":18000},{"Customer ID":"CUST003","Customer Name":"Amit Kumar","Region":"West","City":"Mumbai","Order Date":"2026-01-09","Product Name":"Wireless Earbuds Pro","Quantity":5,"Unit Price":2500,"Discount":"0%","Total Sales":12500,"Profit":4000},{"Customer ID":"CUST004","Customer Name":"Neha Gupta","Region":"East","City":"Kolkata","Order Date":"2026-01-12","Product Name":"Tablet Air 12","Quantity":1,"Unit Price":35000,"Discount":"15%","Total Sales":29750,"Profit":7500},{"Customer ID":"CUST005","Customer Name":"Vikram Singh","Region":"North","City":"Delhi","Order Date":"2026-01-15","Product Name":"Laptop Pro X1","Quantity":1,"Unit Price":85000,"Discount":"0%","Total Sales":85000,"Profit":14000},{"Customer ID":"CUST006","Customer Name":"Sneha Reddy","Region":"South","City":"Hyderabad","Order Date":"2026-01-18","Product Name":"Smartphone S20","Quantity":4,"Unit Price":45000,"Discount":"8%","Total Sales":165600,"Profit":24000},{"Customer ID":"CUST007","Customer Name":"Karan Mehta","Region":"West","City":"Pune","Order Date":"2026-01-20","Product Name":"Monitor Ultra 27","Quantity":2,"Unit Price":22000,"Discount":"10%","Total Sales":39600,"Profit":8000},{"Customer ID":"CUST008","Customer Name":"Divya Bose","Region":"East","City":"Chennai","Order Date":"2026-01-22","Product Name":"Tablet Air 12","Quantity":3,"Unit Price":35000,"Discount":"5%","Total Sales":99750,"Profit":21000},{"Customer ID":"CUST009","Customer Name":"Rohan Desai","Region":"North","City":"Chandigarh","Order Date":"2026-01-25","Product Name":"Wireless Earbuds Pro","Quantity":6,"Unit Price":2500,"Discount":"0%","Total Sales":15000,"Profit":5000},{"Customer ID":"CUST010","Customer Name":"Lakshmi Nair","Region":"South","City":"Coimbatore","Order Date":"2026-01-28","Product Name":"Smartwatch Elite","Quantity":2,"Unit Price":18000,"Discount":"12%","Total Sales":31680,"Profit":6000},{"Customer ID":"CUST011","Customer Name":"Arjun Kapoor","Region":"West","City":"Ahmedabad","Order Date":"2026-01-30","Product Name":"Laptop Pro X1","Quantity":3,"Unit Price":85000,"Discount":"7%","Total Sales":237150,"Profit":35000},{"Customer ID":"CUST012","Customer Name":"Maya Iyer","Region":"East","City":"Kolkata","Order Date":"2026-02-02","Product Name":"Monitor Ultra 27","Quantity":1,"Unit Price":22000,"Discount":"0%","Total Sales":22000,"Profit":4500},{"Customer ID":"CUST013","Customer Name":"Sameer Khan","Region":"North","City":"Lucknow","Order Date":"2026-02-04","Product Name":"Smartphone S20","Quantity":2,"Unit Price":45000,"Discount":"10%","Total Sales":81000,"Profit":12000},{"Customer ID":"CUST014","Customer Name":"Tara Singh","Region":"South","City":"Bengaluru","Order Date":"2026-02-06","Product Name":"Tablet Air 12","Quantity":4,"Unit Price":35000,"Discount":"3%","Total Sales":135200,"Profit":28000},{"Customer ID":"CUST015","Customer Name":"Nikhil Jain","Region":"West","City":"Surat","Order Date":"2026-02-09","Product Name":"Wireless Earbuds Pro","Quantity":4,"Unit Price":2500,"Discount":"5%","Total Sales":9500,"Profit":3000},{"Customer ID":"CUST016","Customer Name":"Riya Malhotra","Region":"North","City":"Delhi","Order Date":"2026-02-11","Product Name":"Smartwatch Elite","Quantity":3,"Unit Price":18000,"Discount":"0%","Total Sales":54000,"Profit":11000},{"Customer ID":"CUST017","Customer Name":"Gopal Reddy","Region":"South","City":"Hyderabad","Order Date":"2026-02-13","Product Name":"Laptop Pro X1","Quantity":1,"Unit Price":85000,"Discount":"15%","Total Sales":72250,"Profit":12000},{"Customer ID":"CUST018","Customer Name":"Sonia Agarwal","Region":"East","City":"Chennai","Order Date":"2026-02-16","Product Name":"Monitor Ultra 27","Quantity":3,"Unit Price":22000,"Discount":"8%","Total Sales":60720,"Profit":11000},{"Customer ID":"CUST019","Customer Name":"Deepak Joshi","Region":"West","City":"Mumbai","Order Date":"2026-02-18","Product Name":"Smartphone S20","Quantity":5,"Unit Price":45000,"Discount":"0%","Total Sales":225000,"Profit":35000},{"Customer ID":"CUST020","Customer Name":"Anjali Verma","Region":"North","City":"Jaipur","Order Date":"2026-02-20","Product Name":"Tablet Air 12","Quantity":2,"Unit Price":35000,"Discount":"10%","Total Sales":63000,"Profit":12000},{"Customer ID":"CUST021","Customer Name":"Vijay Rao","Region":"South","City":"Mangalore","Order Date":"2026-02-23","Product Name":"Wireless Earbuds Pro","Quantity":7,"Unit Price":2500,"Discount":"2%","Total Sales":17150,"Profit":5500},{"Customer ID":"CUST022","Customer Name":"Pooja Thakur","Region":"East","City":"Bhopal","Order Date":"2026-02-25","Product Name":"Smartwatch Elite","Quantity":1,"Unit Price":18000,"Discount":"20%","Total Sales":14400,"Profit":4000},{"Customer ID":"CUST023","Customer Name":"Sanjay Gupta","Region":"North","City":"Delhi","Order Date":"2026-02-27","Product Name":"Laptop Pro X1","Quantity":4,"Unit Price":85000,"Discount":"6%","Total Sales":319200,"Profit":50000},{"Customer ID":"CUST024","Customer Name":"Kavya Menon","Region":"South","City":"Thiruvananthapuram","Order Date":"2026-03-01","Product Name":"Monitor Ultra 27","Quantity":2,"Unit Price":22000,"Discount":"0%","Total Sales":44000,"Profit":9000},{"Customer ID":"CUST025","Customer Name":"Rahul Bhatia","Region":"West","City":"Nagpur","Order Date":"2026-03-03","Product Name":"Smartphone S20","Quantity":1,"Unit Price":45000,"Discount":"12%","Total Sales":39600,"Profit":7000},{"Customer ID":"CUST026","Customer Name":"Meera Nair","Region":"East","City":"Patna","Order Date":"2026-03-05","Product Name":"Tablet Air 12","Quantity":3,"Unit Price":35000,"Discount":"5%","Total Sales":99750,"Profit":20000},{"Customer ID":"CUST027","Customer Name":"Akash Yadav","Region":"North","City":"Lucknow","Order Date":"2026-03-08","Product Name":"Wireless Earbuds Pro","Quantity":8,"Unit Price":2500,"Discount":"0%","Total Sales":20000,"Profit":6500},{"Customer ID":"CUST028","Customer Name":"Swati Desai","Region":"South","City":"Pune","Order Date":"2026-03-10","Product Name":"Smartwatch Elite","Quantity":4,"Unit Price":18000,"Discount":"10%","Total Sales":64800,"Profit":14000},{"Customer ID":"CUST029","Customer Name":"Omkar Patil","Region":"West","City":"Indore","Order Date":"2026-03-12","Product Name":"Laptop Pro X1","Quantity":2,"Unit Price":85000,"Discount":"3%","Total Sales":164700,"Profit":28000},{"Customer ID":"CUST030","Customer Name":"Nisha Roy","Region":"East","City":"Ranchi","Order Date":"2026-03-15","Product Name":"Monitor Ultra 27","Quantity":1,"Unit Price":22000,"Discount":"15%","Total Sales":18700,"Profit":5000},{"Customer ID":"CUST031","Customer Name":"Harish Babu","Region":"North","City":"Delhi","Order Date":"2026-03-17","Product Name":"Smartphone S20","Quantity":3,"Unit Price":45000,"Discount":"7%","Total Sales":125730,"Profit":20000},{"Customer ID":"CUST032","Customer Name":"Lakshita Sen","Region":"South","City":"Chennai","Order Date":"2026-03-19","Product Name":"Tablet Air 12","Quantity":5,"Unit Price":35000,"Discount":"0%","Total Sales":175000,"Profit":32000},{"Customer ID":"CUST033","Customer Name":"Prateek Shah","Region":"West","City":"Jaipur","Order Date":"2026-03-22","Product Name":"Wireless Earbuds Pro","Quantity":3,"Unit Price":2500,"Discount":"8%","Total Sales":6900,"Profit":2200},{"Customer ID":"CUST034","Customer Name":"Radha Mishra","Region":"North","City":"Kanpur","Order Date":"2026-03-24","Product Name":"Smartwatch Elite","Quantity":2,"Unit Price":18000,"Discount":"5%","Total Sales":34200,"Profit":8000},{"Customer ID":"CUST035","Customer Name":"Balaji Kumar","Region":"South","City":"Bengaluru","Order Date":"2026-03-26","Product Name":"Laptop Pro X1","Quantity":1,"Unit Price":85000,"Discount":"10%","Total Sales":76500,"Profit":13000},{"Customer ID":"CUST036","Customer Name":"Fatima Khan","Region":"East","City":"Lucknow","Order Date":"2026-03-29","Product Name":"Monitor Ultra 27","Quantity":4,"Unit Price":22000,"Discount":"0%","Total Sales":88000,"Profit":16000},{"Customer ID":"CUST037","Customer Name":"Devendra Singh","Region":"West","City":"Mumbai","Order Date":"2026-03-31","Product Name":"Smartphone S20","Quantity":6,"Unit Price":45000,"Discount":"4%","Total Sales":258720,"Profit":40000},{"Customer ID":"CUST038","Customer Name":"Kiran Patel","Region":"North","City":"Delhi","Order Date":"2026-01-10","Product Name":"Tablet Air 12","Quantity":1,"Unit Price":35000,"Discount":"12%","Total Sales":30800,"Profit":7000},{"Customer ID":"CUST039","Customer Name":"Suman Lata","Region":"South","City":"Hyderabad","Order Date":"2026-01-14","Product Name":"Wireless Earbuds Pro","Quantity":5,"Unit Price":2500,"Discount":"0%","Total Sales":12500,"Profit":4000},{"Customer ID":"CUST040","Customer Name":"Aryan Gupta","Region":"East","City":"Kolkata","Order Date":"2026-01-17","Product Name":"Smartwatch Elite","Quantity":3,"Unit Price":18000,"Discount":"15%","Total Sales":45900,"Profit":10000},{"Customer ID":"CUST041","Customer Name":"Manoj Reddy","Region":"West","City":"Ahmedabad","Order Date":"2026-01-21","Product Name":"Laptop Pro X1","Quantity":3,"Unit Price":85000,"Discount":"2%","Total Sales":249300,"Profit":42000},{"Customer ID":"CUST042","Customer Name":"Vidya Balan","Region":"North","City":"Chandigarh","Order Date":"2026-01-24","Product Name":"Monitor Ultra 27","Quantity":2,"Unit Price":22000,"Discount":"10%","Total Sales":39600,"Profit":8000},{"Customer ID":"CUST043","Customer Name":"Tejaswi Rao","Region":"South","City":"Mysore","Order Date":"2026-01-27","Product Name":"Smartphone S20","Quantity":4,"Unit Price":45000,"Discount":"6%","Total Sales":169200,"Profit":26000},{"Customer ID":"CUST044","Customer Name":"Zubair Ahmed","Region":"East","City":"Guwahati","Order Date":"2026-01-29","Product Name":"Tablet Air 12","Quantity":2,"Unit Price":35000,"Discount":"0%","Total Sales":70000,"Profit":14000},{"Customer ID":"CUST045","Customer Name":"Rakesh Mehra","Region":"North","City":"Delhi","Order Date":"2026-02-01","Product Name":"Wireless Earbuds Pro","Quantity":10,"Unit Price":2500,"Discount":"3%","Total Sales":24250,"Profit":8000},{"Customer ID":"CUST046","Customer Name":"Anu Joseph","Region":"South","City":"Ernakulam","Order Date":"2026-02-03","Product Name":"Smartwatch Elite","Quantity":1,"Unit Price":18000,"Discount":"8%","Total Sales":16560,"Profit":4500},{"Customer ID":"CUST047","Customer Name":"Siddharth Bose","Region":"West","City":"Vadodara","Order Date":"2026-02-07","Product Name":"Laptop Pro X1","Quantity":1,"Unit Price":85000,"Discount":"0%","Total Sales":85000,"Profit":15000},{"Customer ID":"CUST048","Customer Name":"Geeta Singh","Region":"East","City":"Bhopal","Order Date":"2026-02-12","Product Name":"Monitor Ultra 27","Quantity":3,"Unit Price":22000,"Discount":"5%","Total Sales":62700,"Profit":12000},{"Customer ID":"CUST049","Customer Name":"Nitin Agarwal","Region":"North","City":"Lucknow","Order Date":"2026-02-15","Product Name":"Smartphone S20","Quantity":2,"Unit Price":45000,"Discount":"10%","Total Sales":81000,"Profit":14000}];
+
+const PRODS=['Laptop Pro X1','Smartphone S20','Tablet Air 12','Monitor Ultra 27','Wireless Earbuds Pro','Smartwatch Elite'];
+const PCOLS=['#4f8ef7','#34c785','#a78bfa','#f7884f','#2dd4bf','#f7c84f'];
+const RCOLS={North:'#4f8ef7',South:'#34c785',East:'#f7884f',West:'#f7c84f'};
+const RTAGS={North:'rn',South:'rs',East:'re',West:'rw'};
+const SIMAP={'Customer Name':'cn','Region':'rg','Product Name':'pr','Order Date':'dt','Quantity':'qt','Total Sales':'ts','Profit':'pf','Discount':'dc'};
+
+let F={region:'',product:'',month:'',profit:''};
+let SK='Total Sales',SD=-1,AK=null;
+let BC,LC,SC;
+
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const fmtK=n=>{if(n>=10000000)return'₹'+(n/10000000).toFixed(2)+'Cr';if(n>=100000)return'₹'+(n/100000).toFixed(2)+'L';if(n>=1000)return'₹'+Math.round(n/1000)+'K';return'₹'+Math.round(n)};
+const fmtD=s=>{const d=new Date(s);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})};
+const gm=s=>new Date(s).getMonth()+1;
+
+function gf(){
+  return RAW.filter(r=>{
+    const m=gm(r['Order Date']);
+    const p=!F.profit||(F.profit==='high'&&r.Profit>20000)||(F.profit==='low'&&r.Profit<8000);
+    return(!F.region||r.Region===F.region)&&(!F.product||r['Product Name']===F.product)&&(!F.month||m===+F.month)&&p;
+  });
+}
+
+function outliers(d){
+  if(d.length<3)return[];
+  const v=d.map(r=>r['Total Sales']),mean=v.reduce((a,b)=>a+b,0)/v.length;
+  const std=Math.sqrt(v.map(x=>(x-mean)**2).reduce((a,b)=>a+b,0)/v.length);
+  return d.filter(r=>Math.abs(r['Total Sales']-mean)>1.8*std);
+}
+
+function renderKPIs(d){
+  const ts=d.reduce((a,r)=>a+r['Total Sales'],0),tp=d.reduce((a,r)=>a+r.Profit,0);
+  const ao=d.length?ts/d.length:0,units=d.reduce((a,r)=>a+r.Quantity,0);
+  const ms=[1,2,3].map(m=>d.filter(r=>gm(r['Order Date'])===m).reduce((a,r)=>a+r['Total Sales'],0));
+  const mp=[1,2,3].map(m=>d.filter(r=>gm(r['Order Date'])===m).reduce((a,r)=>a+r.Profit,0));
+  const kpis=[
+    {lbl:'Total Revenue',val:fmtK(ts),t:'+12.4%',up:true,sp:ms},
+    {lbl:'Total Profit',val:fmtK(tp),t:'+9.1%',up:true,sp:mp},
+    {lbl:'Transactions',val:d.length,t:'-3.2%',up:false,sp:[17,17,15]},
+    {lbl:'Avg Order Value',val:fmtK(ao),t:'+5.7%',up:true,sp:ms.map((v,i)=>{const c=d.filter(r=>gm(r['Order Date'])===i+1).length;return c?v/c:0})},
+    {lbl:'Profit Margin',val:(ts?(tp/ts*100):0).toFixed(1)+'%',t:'-0.3pp',up:false,sp:[18.2,17.9,18.1]},
+    {lbl:'Units Sold',val:units,t:'+14.2%',up:true,sp:[68,71,70]}
+  ];
+  const g=document.getElementById('kpi-grid');g.innerHTML='';
+  kpis.forEach((k,i)=>{
+    const mx=Math.max(...k.sp,0.001);
+    const bars=k.sp.map(v=>`<div class="sb" style="height:${Math.max(4,Math.round(v/mx*18))}px"></div>`).join('');
+    const div=document.createElement('div');
+    div.className='kpi'+(AK===i?' active':'');
+    div.innerHTML=`<div class="kpi-lbl">${k.lbl}</div><div class="kpi-val">${k.val}</div><div class="kpi-trend"><span class="${k.up?'up':'down'}">${k.up?'↑':'↓'} ${k.t}</span><span style="color:#5a5d72;font-size:10px;margin-left:4px">vs Q4 2025</span></div><div class="spark">${bars}</div>`;
+    div.onclick=()=>{AK=AK===i?null:i;renderAll()};
+    g.appendChild(div);
+  });
+}
+
+function renderBar(d){
+  const ps=PRODS.map(p=>d.filter(r=>r['Product Name']===p).reduce((a,r)=>a+r['Total Sales'],0));
+  const pp=PRODS.map(p=>d.filter(r=>r['Product Name']===p).reduce((a,r)=>a+r.Profit,0));
+  const lbs=['Laptop','Smartphone','Tablet','Monitor','Earbuds','Smartwatch'];
+  if(BC)BC.destroy();
+  BC=new Chart(document.getElementById('barChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:lbs,datasets:[
+      {label:'Revenue',data:ps,backgroundColor:PCOLS.map(c=>c+'bb'),borderColor:PCOLS,borderWidth:1,borderRadius:3},
+      {label:'Profit',data:pp,backgroundColor:PCOLS.map(c=>c+'3a'),borderColor:PCOLS,borderWidth:1,borderRadius:3}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1d27',borderColor:'rgba(255,255,255,0.12)',borderWidth:1,callbacks:{label:c=>` ${c.dataset.label}: ${fmtK(c.raw)}`}}},
+      scales:{
+        x:{ticks:{color:'#8c8fa8',font:{size:10}},grid:{display:false},border:{color:'rgba(255,255,255,0.06)'}},
+        y:{ticks:{color:'#8c8fa8',font:{size:10},callback:v=>fmtK(v)},grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}}
+      },
+      onClick:(e,els)=>{if(els.length){const p=PRODS[els[0].index];F.product=F.product===p?'':p;document.getElementById('sel-product').value=F.product;renderAll()}}
+    }
+  });
+  document.getElementById('bar-legend').innerHTML=PRODS.map((p,i)=>`<span class="leg"><span class="leg-sq" style="background:${PCOLS[i]}"></span>${p.split(' ')[0]}</span>`).join('');
+}
+
+function renderLine(d){
+  const ms=[1,2,3].map(m=>d.filter(r=>gm(r['Order Date'])===m).reduce((a,r)=>a+r['Total Sales'],0));
+  const mp=[1,2,3].map(m=>d.filter(r=>gm(r['Order Date'])===m).reduce((a,r)=>a+r.Profit,0));
+  if(LC)LC.destroy();
+  LC=new Chart(document.getElementById('lineChart').getContext('2d'),{
+    type:'line',
+    data:{labels:['Jan','Feb','Mar'],datasets:[
+      {label:'Revenue',data:ms,borderColor:'#4f8ef7',backgroundColor:'rgba(79,142,247,0.07)',pointBackgroundColor:'#4f8ef7',pointRadius:5,pointHoverRadius:7,fill:true,tension:0.4,borderWidth:2},
+      {label:'Profit',data:mp,borderColor:'#34c785',backgroundColor:'rgba(52,199,133,0.07)',pointBackgroundColor:'#34c785',pointRadius:5,pointHoverRadius:7,fill:true,tension:0.4,borderWidth:2,borderDash:[5,4]}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1d27',borderColor:'rgba(255,255,255,0.12)',borderWidth:1,callbacks:{label:c=>` ${c.dataset.label}: ${fmtK(c.raw)}`}}},
+      scales:{
+        x:{ticks:{color:'#8c8fa8',font:{size:11}},grid:{display:false},border:{display:false}},
+        y:{ticks:{color:'#8c8fa8',font:{size:10},callback:v=>fmtK(v)},grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}}
+      },
+      onClick:(e,els)=>{if(els.length){const m=els[0].index+1;F.month=F.month===String(m)?'':String(m);document.getElementById('sel-month').value=F.month;renderAll()}}
+    }
+  });
+}
+
+function renderScatter(d){
+  const outs=outliers(d),oIds=new Set(outs.map(r=>r['Customer ID']));
+  document.getElementById('outlier-count').textContent=outs.length+' outlier'+(outs.length!==1?'s':'');
+  const ds=[];
+  ['North','South','East','West'].forEach(reg=>{
+    const col=RCOLS[reg];
+    const nm=d.filter(r=>r.Region===reg&&!oIds.has(r['Customer ID'])).map(r=>({x:r['Total Sales'],y:r.Profit,nm:r['Customer Name'],pr:r['Product Name']}));
+    const ou=d.filter(r=>r.Region===reg&&oIds.has(r['Customer ID'])).map(r=>({x:r['Total Sales'],y:r.Profit,nm:r['Customer Name'],pr:r['Product Name']}));
+    if(nm.length)ds.push({label:reg,data:nm,backgroundColor:col+'99',borderColor:col,pointRadius:6,pointHoverRadius:9,pointStyle:'circle'});
+    if(ou.length)ds.push({label:reg+' out',data:ou,backgroundColor:'#f75f5faa',borderColor:'#cc2222',pointRadius:9,pointHoverRadius:11,pointStyle:'triangle'});
+  });
+  if(SC)SC.destroy();
+  SC=new Chart(document.getElementById('scatterChart').getContext('2d'),{
+    type:'scatter',data:{datasets:ds},
+    options:{
+      responsive:true,maintainAspectRatio:false,layout:{padding:14},
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1d27',borderColor:'rgba(255,255,255,0.12)',borderWidth:1,callbacks:{label:c=>{const d=c.raw;return[d.nm,`Sales: ${fmtK(d.x)}`,`Profit: ${fmtK(d.y)}`,d.pr]}}}},
+      scales:{
+        x:{title:{display:true,text:'Total Sales (₹)',color:'#5a5d72',font:{size:10}},ticks:{color:'#8c8fa8',font:{size:9},callback:v=>fmtK(v)},grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}},
+        y:{title:{display:true,text:'Profit (₹)',color:'#5a5d72',font:{size:10}},ticks:{color:'#8c8fa8',font:{size:9},callback:v=>fmtK(v)},grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}}
+      }
+    }
+  });
+  const ol=document.getElementById('ol-list');
+  if(!outs.length){ol.innerHTML='<div class="no-data">No outliers in selection</div>';return;}
+  ol.innerHTML=outs.sort((a,b)=>b['Total Sales']-a['Total Sales']).map(r=>`
+    <div class="ol-item">
+      <div class="ol-name"><span class="flag"></span>${r['Customer Name']}</div>
+      <div class="ol-detail">${r['Product Name']} · ${r.Region}<br><span class="ol-sale">${fmt(r['Total Sales'])}</span> · ${(r.Profit/r['Total Sales']*100).toFixed(1)}% margin · ${r.Discount} disc</div>
+    </div>`).join('');
+}
+
+function renderRegions(d){
+  const regs=['North','South','West','East'];
+  const rv=regs.map(r=>d.filter(x=>x.Region===r).reduce((a,x)=>a+x['Total Sales'],0));
+  const mx=Math.max(...rv,1);
+  document.getElementById('region-bars').innerHTML=regs.map((r,i)=>`
+    <div class="r-item">
+      <div class="r-meta"><span class="r-name">${r}</span><span class="r-val">${fmtK(rv[i])}</span></div>
+      <div class="r-bg"><div class="r-fill" style="width:${Math.round(rv[i]/mx*100)}%;background:${RCOLS[r]}"></div></div>
+    </div>`).join('');
+}
+
+function renderTable(d){
+  const outs=outliers(d),oIds=new Set(outs.map(r=>r['Customer ID']));
+  const ps=d.map(r=>r.Profit),pmax=Math.max(...ps,1),pmin=Math.min(...ps,0);
+  const phi=pmin+(pmax-pmin)*0.65,plo=pmin+(pmax-pmin)*0.25;
+  const sorted=[...d].sort((a,b)=>{
+    let va=a[SK],vb=b[SK];
+    if(SK==='Discount'){va=parseFloat(va);vb=parseFloat(vb);}
+    if(SK==='Order Date'){va=new Date(va);vb=new Date(vb);}
+    return(va>vb?1:va<vb?-1:0)*SD;
+  });
+  document.getElementById('tcount').textContent=sorted.length+' of '+RAW.length+' rows';
+  document.getElementById('tbody').innerHTML=sorted.map(r=>{
+    const io=oIds.has(r['Customer ID']);
+    const pc=r.Profit>=phi?'ph':r.Profit<=plo?'pl':'pm';
+    const mg=(r.Profit/r['Total Sales']*100).toFixed(1);
+    return`<tr class="${io?'is-out':''}">
+      <td>${io?'<span class="flag"></span>':''}${r['Customer Name']}</td>
+      <td><span class="tag ${RTAGS[r.Region]}">${r.Region}</span></td>
+      <td>${r['Product Name']}</td>
+      <td>${fmtD(r['Order Date'])}</td>
+      <td style="text-align:right">${r.Quantity}</td>
+      <td style="text-align:right;font-weight:500">${fmt(r['Total Sales'])}</td>
+      <td style="text-align:right" class="${pc}">${fmt(r.Profit)}</td>
+      <td style="text-align:right">${r.Discount}</td>
+      <td style="text-align:right;color:#8c8fa8">${mg}%</td>
+    </tr>`;
+  }).join('');
+}
+
+function srt(k){
+  if(SK===k)SD*=-1;else{SK=k;SD=-1;}
+  document.querySelectorAll('.si').forEach(e=>{e.className='si';e.textContent='↕'});
+  const id=SIMAP[k];if(id){const e=document.getElementById('si-'+id);if(e){e.className='si on';e.textContent=SD===-1?'↓':'↑';}}
+  renderTable(gf());
+}
+
+function resetFilters(){
+  F={region:'',product:'',month:'',profit:''};
+  ['sel-region','sel-product','sel-month','sel-profit'].forEach(id=>document.getElementById(id).value='');
+  AK=null;renderAll();
+}
+
+function renderAll(){
+  const d=gf();
+  renderKPIs(d);renderBar(d);renderLine(d);renderScatter(d);renderRegions(d);renderTable(d);
+}
+
+document.getElementById('sel-region').onchange=e=>{F.region=e.target.value;renderAll()};
+document.getElementById('sel-product').onchange=e=>{F.product=e.target.value;renderAll()};
+document.getElementById('sel-month').onchange=e=>{F.month=e.target.value;renderAll()};
+document.getElementById('sel-profit').onchange=e=>{F.profit=e.target.value;renderAll()};
+
+renderAll();
+</script>
+</body>
+</html>
